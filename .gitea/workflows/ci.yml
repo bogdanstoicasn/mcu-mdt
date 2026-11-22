@@ -19,19 +19,28 @@ jobs:
     runs-on: mdt-ci
     steps:
       - uses: actions/checkout@v4
-      - name: Build the three reference parts
+      # make always writes to build/<part>/, so each variant is copied out before the next build
+      - name: Build AVR (poll mode only)
         run: |
-          for mcu in atmega328p f030f4 f103c8; do
-            make MCU=$mcu
+          make MCU=atmega328p
+          mkdir -p out/atmega328p
+          cp build/atmega328p/*.elf build/atmega328p/*.hex build/atmega328p/build_info.yaml out/atmega328p/
+      - name: Build STM32 in both modes (UART_IDLE=1 idle, UART_IDLE=0 poll)
+        run: |
+          for mcu in f030f4 f103c8; do
+            for idle in 1 0; do
+              make MCU=$mcu UART_IDLE=$idle
+              dest=out/$mcu-uart_idle$idle
+              mkdir -p $dest
+              cp build/$mcu/*.elf build/$mcu/*.hex build/$mcu/*.bin build/$mcu/build_info.yaml $dest/
+            done
           done
+      - name: Check each variant got the right mode
+        run: grep -H uart_idle out/*/build_info.yaml
       - uses: actions/upload-artifact@v4
         with:
           name: firmware
-          path: |
-            build/*/*.elf
-            build/*/*.hex
-            build/*/*.bin
-            build/*/build_info.yaml
+          path: out/
 
   hardware-atmega328p:
     needs: build
@@ -46,10 +55,15 @@ jobs:
   hardware-f030f4:
     needs: build
     runs-on: mdt-ci
+    name: hardware-f030f4 (UART_IDLE=${{ matrix.uart_idle }})
+    strategy:
+      fail-fast: false
+      matrix:
+        uart_idle: [1, 0]
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: make MCU=f030f4 PORT=/dev/ttyUSB0
+        run: make MCU=f030f4 PORT=/dev/ttyUSB0 UART_IDLE=${{ matrix.uart_idle }}
       # shortcut: st-flash called directly because the repo's flash command has no --serial;
       # move the serial into build_system/stm32 YAML if you ever flash multiple boards locally
       - name: Flash via its own ST-Link
@@ -60,10 +74,15 @@ jobs:
   hardware-f103c8:
     needs: build
     runs-on: mdt-ci
+    name: hardware-f103c8 (UART_IDLE=${{ matrix.uart_idle }})
+    strategy:
+      fail-fast: false
+      matrix:
+        uart_idle: [1, 0]
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: make MCU=f103c8 PORT=/dev/ttyUSB1
+        run: make MCU=f103c8 PORT=/dev/ttyUSB1 UART_IDLE=${{ matrix.uart_idle }}
       - name: Flash via its own ST-Link
         run: st-flash --serial 43006200070000325151524E --reset write build/f103c8/mcu_mdt_example.bin 0x08000000
       - name: Hardware tests on the real board
