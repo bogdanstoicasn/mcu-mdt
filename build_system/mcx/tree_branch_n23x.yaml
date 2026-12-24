@@ -1,0 +1,28 @@
+# BRANCH: MCXN23 performance line
+version: 1
+
+type: tree_branch
+
+platform: mcx
+branch: n23
+
+build:
+  hal_dir: hal/mcx/cortex-m33
+  startup: hal/mcx/cortex-m33/startup_mcxn23x.c
+  flags:
+    compile: [-mcpu=cortex-m33, -mfpu=fpv5-sp-d16, -mfloat-abi=hard]
+    link: [-mcpu=cortex-m33, -Thal/mcx/cortex-m33/linker.ld]
+  
+commands:                       # erase and flash-recover connect under reset, for a sleeping or locked core
+  erase: TODO
+  flash-recover: TODO
+
+dist:
+  files: [hal/mcx/cortex-m33/linker.ld, hal/mcx/cortex-m33/startup_mcxn23x.c]
+
+host:
+  mcu_db: mcx/cortex-m33/MCXN236.svd
+
+nodes:                          # parts with the same density share their sizes (&anchor / *alias)
+  N235: {memory: {flash: {size: 512K, page: 8K}, ram: {size: 160K}}}
+  N236: {memory: {flash: {size: 1024K, page: 8K}, ram: {size: 288K}}}
